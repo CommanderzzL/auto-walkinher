@@ -1,0 +1,138 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local character = script.Parent
+
+local humanoid = character:WaitForChild("Humanoid")
+local root = character:WaitForChild("HumanoidRootPart")
+
+humanoid.WalkSpeed = 16
+
+local waypoints = {}
+local playing = false
+
+----------------------------------------------------
+-- UI
+----------------------------------------------------
+
+local function createUI()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "WaypointUI"
+	gui.ResetOnSpawn = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.new(0, 220, 0, 220)
+	frame.Position = UDim2.new(1, -230, 0.5, -110)
+	frame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+	frame.Parent = gui
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 0, 40)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Font = Enum.Font.GothamBold
+	label.TextSize = 16
+	label.Text = "Waypoints: 0"
+	label.Parent = frame
+
+	local recordBtn = Instance.new("TextButton")
+	recordBtn.Size = UDim2.new(1, -20, 0, 50)
+	recordBtn.Position = UDim2.new(0, 10, 0, 50)
+	recordBtn.Text = "RECORD"
+	recordBtn.Parent = frame
+
+	local playBtn = Instance.new("TextButton")
+	playBtn.Size = UDim2.new(1, -20, 0, 50)
+	playBtn.Position = UDim2.new(0, 10, 0, 110)
+	playBtn.Text = "PLAY"
+	playBtn.Parent = frame
+
+	local stopBtn = Instance.new("TextButton")
+	stopBtn.Size = UDim2.new(1, -20, 0, 50)
+	stopBtn.Position = UDim2.new(0, 10, 0, 170)
+	stopBtn.Text = "STOP"
+	stopBtn.Parent = frame
+
+	return label, recordBtn, playBtn, stopBtn
+end
+
+local label, recordBtn, playBtn, stopBtn = createUI()
+
+----------------------------------------------------
+-- Waypoint Helpers
+----------------------------------------------------
+
+local function updateLabel()
+	label.Text = "Waypoints: " .. tostring(#waypoints)
+end
+
+local function recordWaypoint()
+	if playing then return end
+	table.insert(waypoints, root.Position)
+	updateLabel()
+end
+
+----------------------------------------------------
+-- Modern Walk System (Heartbeat + Distance Check)
+----------------------------------------------------
+
+local function walkTo(targetPosition)
+	humanoid:MoveTo(targetPosition)
+
+	while playing do
+		local distance = (root.Position - targetPosition).Magnitude
+		if distance < 3 then
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
+end
+
+----------------------------------------------------
+-- Playback
+----------------------------------------------------
+
+local function playPath()
+	if playing then return end
+	if #waypoints < 2 then
+		label.Text = "Need 2+ waypoints"
+		task.wait(1.5)
+		updateLabel()
+		return
+	end
+
+	playing = true
+
+	for i, pos in ipairs(waypoints) do
+		if not playing then break end
+		label.Text = "Walking to " .. i
+		walkTo(pos)
+		task.wait(0.2)
+	end
+
+	label.Text = "Done!"
+	task.wait(1)
+
+	playing = false
+	updateLabel()
+end
+
+local function stopPath()
+	playing = false
+	humanoid:Move(Vector3.zero, false)
+	label.Text = "Stopped"
+	task.wait(1)
+	updateLabel()
+end
+
+----------------------------------------------------
+-- Button Connections
+----------------------------------------------------
+
+recordBtn.Activated:Connect(recordWaypoint)
+playBtn.Activated:Connect(function()
+	task.spawn(playPath)
+end)
+stopBtn.Activated:Connect(stopPath)
